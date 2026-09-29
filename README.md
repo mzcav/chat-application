@@ -1,2 +1,13 @@
-# chat-server
-Real-time chat server built with FastAPI and WebSockets, made for Intro to Software Engineering
+# Real-Time Chat Server
+A simple web application that allows multiple users to connect and exchange real-time text messages with each other.
+
+## Getting Started
+Will add setup instructions
+
+## Usage
+Will add screenshots, use cases, etc
+
+## Contributing
+
+## License
+Distributed under the MIT license. See [LICENSE](LICENSE).
