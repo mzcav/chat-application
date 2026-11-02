@@ -1,4 +1,4 @@
-# Real-Time Chat Server
+# Real-Time Chat Application
 A simple web application that allows multiple users to connect and exchange real-time text messages with each other.
 
 ## Getting Started
