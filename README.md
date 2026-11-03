@@ -11,5 +11,3 @@ Will add screenshots, use cases, etc
 
 ## License
 Distributed under the MIT license. See [LICENSE](LICENSE).
-
-## Test (Feel Free To Remove)
