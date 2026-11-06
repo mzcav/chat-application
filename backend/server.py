@@ -16,10 +16,13 @@ async def websocket_endpoint(ws: WebSocket, user: str):
         while True:
             try:
                 msg = await ws.receive_text()
+                message_processor.msg_valid(msg)
+                await connection_manager.broadcast_message(user + ": " + msg)
             except WebSocketDisconnect:
                 connection_manager.active.pop(ws)
                 await notification_handler.announce_leave(user)
-            await connection_manager.broadcast_message(user + ": " + msg)
+            except InvalidMessageException as e:
+                notification_handler.send_error(ws, e)
 
 #Used for usernames under minimum length or over maximum length. See UserRegistry Class.
 class InvalidUsernameException(Exception):
@@ -27,6 +30,10 @@ class InvalidUsernameException(Exception):
 
 #Used for usernames that are already active. See UserRegistry Class.
 class UnavailableUserException(Exception):
+    pass
+
+#Used for messages that are < 1 or > 500.
+class InvalidMessageException(Exception):
     pass
 
 #Connection Manager which makes calls to many other classes to manage usernames, messages, and notifications.
@@ -62,7 +69,11 @@ class ConnectionManager:
         user = self.active.get(ws)
         self.active.pop(ws)
         await notification_handler.announce_leave(user)
-        await ws.close()
+        await notification_handler.update_user_list()
+        try:
+            await ws.close()
+        except RuntimeError:
+            pass
 
     #Returns a list from the values of the dict (usernames)
     def get_user_list(self) -> list[str]:
@@ -73,12 +84,10 @@ class ConnectionManager:
     #WebSocketDisconnect handling.
     async def broadcast_message(self, msg: str):
         for ws in self.active:
-            try:
-                await ws.send_text(msg)
-            except WebSocketDisconnect:
-                user = self.active.get(ws)
-                self.active.pop(ws)
-                await notification_handler.announce_leave(user)
+             try:
+                 await ws.send_text(msg)
+             except WebSocketDisconnect:
+                  await self.disconnect(ws)
 connection_manager = ConnectionManager()
 
 #NotificationHandler sends messages for player count changes, user lists, and errors.
@@ -93,10 +102,9 @@ class NotificationHandler:
         for ws in self.connection_manager.active:
             try:
                 await ws.send_text(user + " has connected.")
+                await self.update_user_list()
             except WebSocketDisconnect:
-                user = self.connection_manager.active.get(ws)
-                self.connection_manager.active.pop(ws)
-                await notification_handler.announce_leave(user)
+                await connection_manager.disconnect(ws)
 
     #Sends a message to all active websockets for a user leaving. Includes exception handling.
     async def announce_leave(self, user: str):
@@ -104,13 +112,15 @@ class NotificationHandler:
             try:
                 await ws.send_text(user + " has disconnected.")
             except WebSocketDisconnect:
-                user = self.connection_manager.active.get(ws)
-                self.connection_manager.active.pop(ws)
-                await notification_handler.announce_leave(user)
+                await connection_manager.disconnect(ws)
 
     #Sends a formatted list of active users pulled from the connection manager function.
-    def send_user_list(self, ws: WebSocket):
-        ws.send_text("Active users: " + ", ".join(self.connection_manager.get_user_list()))
+    async def update_user_list(self):
+        for ws in connection_manager.active:
+            try:
+                await ws.send_json(connection_manager.get_user_list())
+            except WebSocketDisconnect:
+                await connection_manager.disconnect(ws)
 
     #Sends an error to appropriate websocket with passed exception message.
     def send_error(self, ws: WebSocket, error: Exception):
@@ -142,6 +152,17 @@ class UserRegistry:
         return True
 user_registry = UserRegistry(connection_manager)
 
-#MessageProcessor Class WIP
+#MessageProcessor Class ensures messages are appropriate length. Passes if so, otherwise raises an exception.
+class MessageProcessor:
 
+    MAX_MESSAGE_LENGTH = 500
+    MIN_MESSAGE_LENGTH = 1
 
+    def __init__(self, connection_manager: ConnectionManager):
+        self.connection_manager = connection_manager
+
+    def msg_valid(self, msg: str) -> bool:
+        if (len(msg) > self.MAX_MESSAGE_LENGTH or len(msg) < self.MIN_MESSAGE_LENGTH):
+            raise InvalidMessageException("Message must be between " + str(self.MIN_MESSAGE_LENGTH) + " and " + str(self.MAX_MESSAGE_LENGTH) + " characters long.")
+        return True
+message_processor = MessageProcessor(connection_manager)
