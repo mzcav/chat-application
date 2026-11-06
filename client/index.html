@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Application</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="app">
+        <p id="connection-error" class="banner" role="alert" hidden>
+            <section id="join-view" class="join">
+                <form id="join-form" novalidate>
+                    <h1>Join the chat</h1>
+                    <p class="sub">Pick a username to start chatting.</p>
+
+                    <label for="username">Username</label>
+                    <input id="username" name="username" type="text" autocomplete="off">
+                        aria-describedby="username-rules username-error">
+                    <p id="username-rules" class="hint">3 to 16 characters: letters, digits, underscores, and dashes.</p>
+
+                    <p id="username-error" class="error" role="alert" hidden></p>
+                    <button type="submit" class="btn">Join chat</button>  
+                </form>
+            </section>
+            <section id="chat-view" class="chat" hidden>
+                <header class="chat-top">
+                    <h1>Chat</h1>
+                </header>
+
+                <div class="chat-main">
+                    <div id="messages" class="feed" role="log" aria-live="polite" aria-label="Messages"></div>
+                    <aside class="side">
+                        <h2>Connected users <span id="user-count">0</span></h2>
+                        <ul id="user-list"></ul>
+                    </aside>
+                </div>
+
+                <form id="message-form" class="compose" novalidate>
+                    <div class="line">
+                        <label for="message-input" class="visually-hidden">Message</label>
+                        <input id="message-input" name="message" type="text" autocomplete="off" placeholder="Type a message">
+                        <button type="submit" class="btn">Send</button>
+                        <button type="button" id="leave-button" class="btn plain">Leave chat</button>
+                    </div>
+                    <p id="message-error" class="error" role="alert" hidden></p>
+                </form>
+            </section>
+        </p>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
