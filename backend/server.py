@@ -67,11 +67,11 @@ class ConnectionManager:
             user_registry.user_available(user)
         except InvalidUsernameException as e:
             await notification_handler.send_error(ws, e)
-            await self.disconnect(ws)
+            await ws.close()
             return False
         except UnavailableUserException as e:
             await notification_handler.send_error(ws, e)
-            await self.disconnect(ws)
+            await ws.close()
             return False
         self.active[ws] = user
         await notification_handler.announce_join(ws, user)
@@ -79,13 +79,15 @@ class ConnectionManager:
 
     #WebSocket's corresponding username is saved before the entry is popped from dict.
     #The user leaving is announced and the connection is closed.
+    # CHANGED: pop(ws, None) returns None instead of raising KeyError.
     async def disconnect(self, ws: WebSocket):
-        user = self.active.get(ws)
-        self.active.pop(ws)
+        user = self.active.pop(ws, None)
+        if user is None:
+            return
         await notification_handler.announce_leave(user)
         try:
             await ws.close()
-        except RuntimeError:
+        except (WebSocketDisconnect, RuntimeError):
             pass
 
     #Returns a list from the values of the dict (usernames)
@@ -136,7 +138,7 @@ class NotificationHandler:
         )
 
     #Sends a message to all active websockets for a user leaving. Includes exception handling.
-    # CHANGED: Sends a JSON event with the updated list. It sends the exception's code and the client shows the  wording.
+    # CHANGED: Sends a JSON event, includes the updated list of connected users.
     async def announce_leave(self, user: str):
         users = self.connection_manager.get_user_list()
         await self.connection_manager.broadcast(
