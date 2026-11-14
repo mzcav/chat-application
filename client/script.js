@@ -31,6 +31,10 @@ const ERRORS = {
     target: "message",
     text: `Your message is too long. Messages can be up to ${MAX_MESSAGE_LENGTH} characters.`,
   },
+  message_rate_limited: {
+    target: "message",
+    text: "You are sending messages too quickly. Please wait a moment and try again.",
+  }
 };
 const FALLBACK_ERROR_TEXT = "Something went wrong. Please try again.";
 const CONNECTION_LOST_TEXT = "Connection lost. You have left the chat."; // SRS 2.1.8.3
