@@ -39,15 +39,21 @@ async def websocket_endpoint(ws: WebSocket, user: str):
 
 #Used for usernames under minimum length or over maximum length. See UserRegistry Class.
 class InvalidUsernameException(Exception):
-    pass
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
 
 #Used for usernames that are already active. See UserRegistry Class.
 class UnavailableUserException(Exception):
-    pass
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
 
 #Used for messages that are < 1 or > 500.
 class InvalidMessageException(Exception):
-    pass
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
 
 #Connection Manager which makes calls to many other classes to manage usernames, messages, and notifications.
 class ConnectionManager:
@@ -65,13 +71,9 @@ class ConnectionManager:
         try:
             user_registry.user_valid(user)
             user_registry.user_available(user)
-        except InvalidUsernameException as e:
+        except (InvalidUsernameException, UnavailableUserException) as e:
             await notification_handler.send_error(ws, e)
-            await ws.close()
-            return False
-        except UnavailableUserException as e:
-            await notification_handler.send_error(ws, e)
-            await ws.close()
+            await self._close_websocket(ws)
             return False
         self.active[ws] = user
         await notification_handler.announce_join(ws, user)
@@ -85,9 +87,13 @@ class ConnectionManager:
         if user is None:
             return
         await notification_handler.announce_leave(user)
+        await self._close_websocket(ws)
+
+    # Closing a socket that's already closed raises an error, so we catch it and ignore.
+    async def _close_websocket(self, ws: WebSocket):
         try:
             await ws.close()
-        except (WebSocketDisconnect, RuntimeError):
+        except (WebSocketDisconnect, RuntimeError, OSError):
             pass
 
     #Returns a list from the values of the dict (usernames)
@@ -100,7 +106,7 @@ class ConnectionManager:
         try:
             await ws.send_json(event)
             return True
-        except (WebSocketDisconnect, RuntimeError):
+        except (WebSocketDisconnect, RuntimeError, OSError):
             return False
 
     # CHANGED: Sends a JSON event to all active websockets with optional
@@ -152,7 +158,7 @@ class NotificationHandler:
     async def send_error(self, ws: WebSocket, error: Exception):
         await self.connection_manager.send_to(
             ws,
-            {"type": "error", "code": str(error)}
+            {"type": "error", "code": error.code}
         )
 notification_handler = NotificationHandler(connection_manager)
 
@@ -186,7 +192,7 @@ user_registry = UserRegistry(connection_manager)
 class MessageProcessor:
 
     MAX_MESSAGE_LENGTH = 500
-    MIN_MESSAGE_LENGTH = 1
+    # CHANGED: Removed MIN_MESSAGE_LENGTH as empty messages are checked separately.
 
     def __init__(self, connection_manager: ConnectionManager):
         self.connection_manager = connection_manager
