@@ -152,7 +152,7 @@ class NotificationHandler:
     async def send_error(self, ws: WebSocket, error: Exception):
         await self.connection_manager.send_to(
             ws,
-            {"type": "error", "message": str(error)}
+            {"type": "error", "code": str(error)}
         )
 notification_handler = NotificationHandler(connection_manager)
 
@@ -161,6 +161,7 @@ class UserRegistry:
 
     MIN_NAME_LENGTH = 3
     MAX_NAME_LENGTH = 16
+    NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 
     #Pulls from connection manager.
     def __init__(self, connection_manager: ConnectionManager):
@@ -168,16 +169,16 @@ class UserRegistry:
 
     #Checks if user length is within parameters. Raises exception with detailed message.
     def user_valid(self, user: str) -> bool:
-        if(len(user) < self.MIN_NAME_LENGTH):
-            raise InvalidUsernameException("Username must be at least " + str(self.MIN_NAME_LENGTH) + " characters long.")
-        if(len(user) > self.MAX_NAME_LENGTH):
-            raise InvalidUsernameException("Username must be at most " + str(self.MAX_NAME_LENGTH) + " characters long.")
+        if(len(user) < self.MIN_NAME_LENGTH or len(user) > self.MAX_NAME_LENGTH):
+            raise InvalidUsernameException("username_invalid_length")
+        if not self.NAME_PATTERN.fullmatch(user):
+            raise InvalidUsernameException("username_invalid_chars")
         return True
 
     #Checks if username is available. Raises exception with appropriate message.
     def user_available(self, user: str) -> bool:
         if user in self.connection_manager.get_user_list():
-            raise UnavailableUserException("Username is taken.")
+            raise UnavailableUserException("username_taken")
         return True
 user_registry = UserRegistry(connection_manager)
 
@@ -191,7 +192,9 @@ class MessageProcessor:
         self.connection_manager = connection_manager
 
     def msg_valid(self, msg: str) -> bool:
-        if (len(msg) > self.MAX_MESSAGE_LENGTH or len(msg) < self.MIN_MESSAGE_LENGTH):
-            raise InvalidMessageException("Message must be between " + str(self.MIN_MESSAGE_LENGTH) + " and " + str(self.MAX_MESSAGE_LENGTH) + " characters long.")
+        if msg.strip() == "":
+            raise InvalidMessageException("message_empty")
+        if len(msg) > self.MAX_MESSAGE_LENGTH:
+            raise InvalidMessageException("message_too_long")
         return True
 message_processor = MessageProcessor(connection_manager)
