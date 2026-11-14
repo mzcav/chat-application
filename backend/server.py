@@ -1,5 +1,8 @@
 #Please feel free to edit or let me know of any changes/fixes I should make!
 
+import re
+from typing import Optional
+
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 
@@ -13,16 +16,26 @@ app = FastAPI()
 @app.websocket("/{user}")
 async def websocket_endpoint(ws: WebSocket, user: str):
     if await connection_manager.connect(ws, user):
-        while True:
-            try:
+    # CHANGED: Try/except now only wraps the validation
+        try:
+            while True:
                 msg = await ws.receive_text()
-                message_processor.msg_valid(msg)
-                await connection_manager.broadcast_message(user + ": " + msg)
-            except WebSocketDisconnect:
-                connection_manager.active.pop(ws)
-                await notification_handler.announce_leave(user)
-            except InvalidMessageException as e:
-                notification_handler.send_error(ws, e)
+                try:
+                    message_processor.msg_valid(msg)
+                except InvalidMessageException as e:
+                    await notification_handler.send_error(ws, e)
+                    continue
+
+                # CHANGED: Sends a JSON event so the client can identify the username and text separately
+                await connection_manager.broadcast({
+                    "type": "message",
+                    "username": user,
+                    "text": msg
+                })
+        except WebSocketDisconnect:
+            pass
+        finally:
+            await connection_manager.disconnect(ws)
 
 #Used for usernames under minimum length or over maximum length. See UserRegistry Class.
 class InvalidUsernameException(Exception):
@@ -46,21 +59,22 @@ class ConnectionManager:
     #Connects to the websocket. Makes calls to UserRegistry for checks and throws exceptions as necessary. Error
     #messages are processed through the notification-handler before user is disconnected if necessary. If username
     #passes, the websocket and its username is added to active dict, and they are announced.
+    # CHANGED: Adding await to send errors as JSON events.
     async def connect(self, ws: WebSocket, user: str) -> bool:
         await ws.accept()
         try:
             user_registry.user_valid(user)
             user_registry.user_available(user)
         except InvalidUsernameException as e:
-            notification_handler.send_error(ws, e)
+            await notification_handler.send_error(ws, e)
             await self.disconnect(ws)
             return False
         except UnavailableUserException as e:
-            notification_handler.send_error(ws, e)
+            await notification_handler.send_error(ws, e)
             await self.disconnect(ws)
             return False
         self.active[ws] = user
-        await notification_handler.announce_join(user)
+        await notification_handler.announce_join(ws, user)
         return True
 
     #WebSocket's corresponding username is saved before the entry is popped from dict.
@@ -69,7 +83,6 @@ class ConnectionManager:
         user = self.active.get(ws)
         self.active.pop(ws)
         await notification_handler.announce_leave(user)
-        await notification_handler.update_user_list()
         try:
             await ws.close()
         except RuntimeError:
@@ -80,14 +93,26 @@ class ConnectionManager:
         user_list = list(self.active.values())
         return user_list
 
-    #For every websocket in active dict the msg passed is sent. Included the
-    #WebSocketDisconnect handling.
-    async def broadcast_message(self, msg: str):
-        for ws in self.active:
-             try:
-                 await ws.send_text(msg)
-             except WebSocketDisconnect:
-                  await self.disconnect(ws)
+    # CHANGED: Sends a JSON event to one client and returns whether it was successful.
+    async def send_to(self, ws: WebSocket, event: dict) -> bool:
+        try:
+            await ws.send_json(event)
+            return True
+        except (WebSocketDisconnect, RuntimeError):
+            return False
+
+    # CHANGED: Sends a JSON event to all active websockets with optional
+    # exclusion of one client. Removes connections that don't receive the event.
+    async def broadcast(self, event: dict, exclude: Optional[WebSocket] = None):
+        disconnected_clients = []
+        for ws in list(self.active):
+            if ws is exclude:
+                continue
+            if not await self.send_to(ws, event):
+                disconnected_clients.append(ws)
+        for ws in disconnected_clients:
+            await self.disconnect(ws)
+
 connection_manager = ConnectionManager()
 
 #NotificationHandler sends messages for player count changes, user lists, and errors.
@@ -98,33 +123,35 @@ class NotificationHandler:
         self.connection_manager = connection_manager
 
     #Sends a message to all active websockets for a user joining. Includes exception handling.
-    async def announce_join(self, user: str):
-        for ws in self.connection_manager.active:
-            try:
-                await ws.send_text(user + " has connected.")
-                await self.update_user_list()
-            except WebSocketDisconnect:
-                await connection_manager.disconnect(ws)
+    # CHANGED: Sends a JSON event with the updated list.
+    async def announce_join(self, ws: WebSocket, user: str):
+        users = self.connection_manager.get_user_list()
+        await self.connection_manager.send_to(
+            ws,
+            {"type": "joined", "username": user, "users": users}
+        )
+        await self.connection_manager.broadcast(
+            {"type": "user_joined", "username": user, "users": users},
+            exclude=ws
+        )
 
     #Sends a message to all active websockets for a user leaving. Includes exception handling.
+    # CHANGED: Sends a JSON event with the updated list. It sends the exception's code and the client shows the  wording.
     async def announce_leave(self, user: str):
-        for ws in self.connection_manager.active:
-            try:
-                await ws.send_text(user + " has disconnected.")
-            except WebSocketDisconnect:
-                await connection_manager.disconnect(ws)
+        users = self.connection_manager.get_user_list()
+        await self.connection_manager.broadcast(
+            {"type": "user_left", "username": user, "users": users}
+        )
 
-    #Sends a formatted list of active users pulled from the connection manager function.
-    async def update_user_list(self):
-        for ws in connection_manager.active:
-            try:
-                await ws.send_json(connection_manager.get_user_list())
-            except WebSocketDisconnect:
-                await connection_manager.disconnect(ws)
+    # CHANGED: User lists are now included in join and leave events,
+    # so a separate update_user_list() method is unnecessary.
 
-    #Sends an error to appropriate websocket with passed exception message.
-    def send_error(self, ws: WebSocket, error: Exception):
-        ws.send_text(str(error))
+    # CHANGED: Sends a JSON event so the frontend can identify it
+    async def send_error(self, ws: WebSocket, error: Exception):
+        await self.connection_manager.send_to(
+            ws,
+            {"type": "error", "message": str(error)}
+        )
 notification_handler = NotificationHandler(connection_manager)
 
 #UserRegistry handles username requirements and checks with exception raising.
