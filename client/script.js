@@ -1,7 +1,8 @@
 "use strict";
 
 // temporary URL
-const SERVER_BASE_URL = "ws://localhost:8000";
+// CHANGED: support local network connections from multiple devices
+const SERVER_BASE_URL = `ws://${window.location.hostname}:8000`;
 
 // SRS 2.1.1 and 2.1.2 limits
 // SDD 4.1 constants in class diagram
