@@ -6,7 +6,7 @@ from collections import deque
 from typing import Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
+# CHANGED: removing HTMLResponse import because it was unused
 
 app = FastAPI()
 
@@ -219,9 +219,11 @@ class MessageProcessor:
     def rate_check(self, ws: WebSocket) -> bool:
         now = time.monotonic()
         timestamps = self.message_timestamps.setdefault(ws, deque())
-        while timestamps and now - timestamps[0] > self.RATE_WINDOW_SECONDS:
+
+        while timestamps and now - timestamps[0] >= self.RATE_WINDOW_SECONDS:
             timestamps.popleft()
-        if len(timestamps) > self.MAX_MESSAGES_PER_WINDOW:
+
+        if len(timestamps) >= self.MAX_MESSAGES_PER_WINDOW:
             raise InvalidMessageException("message_rate_limited")
         timestamps.append(now)
         return True
