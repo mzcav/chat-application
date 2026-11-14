@@ -155,3 +155,104 @@ function returnToJoinScreen(bannerText) {
 function setJoining(isJoining) {
   joinButton.disabled = isJoining;
 }
+
+function handleServerEvent(event) {
+  switch (event.type) {
+    case "joined": // SRS 2.2.1 server accepted join request
+      inChat = true;
+      currentUsername = event.username;
+      setJoining(false);
+      resetChatView();
+      showView("chat");
+      addNotice('You joined the chat as ${event.username}.', true);
+      setUserList(event.users);
+      messageInput.focus();
+      break;
+
+    case "user_joined":
+      addNotice('${event.username} joined the chat');
+      setUserList(event.users);
+      break;
+
+    case "user_left":
+      addNotice('${event.username} left the chat');
+      setUserList(event.users);
+      break;
+
+    case "message":
+      addMessage(event.username, event.text);
+      break;
+
+    case "error":
+      setJoining(false);
+      if (!inChat) joinRejected = true;
+      showCodedError(event.code);
+      break;
+
+    case "connection_lost":
+      if (!inChat && joinRejected) {
+        joinRejected = false;
+        break;
+      }
+      returnToJoinScreen(inChat ? CONNECTION_LOST_TEXT : CONNECTION_FAILED_TEXT);
+      break;
+  }
+}
+
+function checkUsername(name) {
+  if (name.length < MIN_USERNAME_LENGTH || name.length > MAX_USERNAME_LENGTH) {
+    return "username_invalid_length";
+  }
+  if (!USERNAME_PATTERN.test(name)) return "username_invalid_chars";
+  return null;
+}
+
+function checkMessage(text) {
+  if (text.trim() === "") return "message_empty";
+  if (text.length > MAX_MESSAGE_LENGTH) return "message_too_long";
+  return null;
+}
+
+// SRS 2.1,1, 2.2.1.1 join request
+joinForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  clearError(connectionError);
+  clearError(usernameError, usernameInput);
+  joinRejected = false;
+
+  const username = usernameInput.value;
+  const problem = checkUsername(username);
+  if (problem) {
+    showCodedError(problem);
+    return;
+  }
+
+  setJoining(true);
+  connection.join(username);
+});
+
+// SRS 2.1.2, 2.2.2.1 Send a message
+messageForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  clearError(messageError, messageInput);
+
+  const text = messageInput.value;
+  const problem = checkMessage(text);
+  if (problem) {
+    showCodedError(problem);
+    return;
+  }
+
+  connection.sendMessage(text);
+  messageInput.value = "";
+  messageInput.focus();
+});
+
+// SRS 2.1.3, 2.2.4.1 Leave request
+leaveButton.addEventListener("click", () => {
+  connection.leave();
+  returnToJoinScreen();
+});
+
+usernameInput.addEventListener("input", () => clearError(usernameError, usernameInput));
+messageInput.addEventListener("input", () => clearError(messageError, messageInput));
