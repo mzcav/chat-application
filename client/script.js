@@ -13,7 +13,7 @@ const MAX_MESSAGE_LENGTH = 500;
 const ERRORS = {
   username_invalid_length: { // SRS 2.1.8.1.1
     target: "username",
-    text: 'Usernames must be ${MIN_USERNAME_LENGTH} to ${MAX_USERNAME_LENGTH} characters.',
+    text: `Usernames must be ${MIN_USERNAME_LENGTH} to ${MAX_USERNAME_LENGTH} characters.`,
   },
   username_invalid_chars: { // SRS 2.1.8.1.2
     target: "username",
@@ -29,7 +29,7 @@ const ERRORS = {
   },
   message_too_long: { // SRS 2.1.8.2.2
     target: "message",
-    text: 'Your message is too long. Messages can be up to ${MAX_MESSAGE_LENGTH} characters.',
+    text: `Your message is too long. Messages can be up to ${MAX_MESSAGE_LENGTH} characters.`,
   },
 };
 const FALLBACK_ERROR_TEXT = "Something went wrong. Please try again.";
@@ -124,7 +124,7 @@ function setUserList(users) {
     const item = document.createElement("li");
     if (name === currentUsername) {
       item.className = "me";
-      item.textContent = '${name} (you)';
+      item.textContent = `${name} (you)`;
     } else {
       item.textContent = name;
     }
@@ -164,18 +164,18 @@ function handleServerEvent(event) {
       setJoining(false);
       resetChatView();
       showView("chat");
-      addNotice('You joined the chat as ${event.username}.', true);
+      addNotice(`You joined the chat as ${event.username}.`, true);
       setUserList(event.users);
       messageInput.focus();
       break;
 
     case "user_joined":
-      addNotice('${event.username} joined the chat');
+      addNotice(`${event.username} joined the chat`);
       setUserList(event.users);
       break;
 
     case "user_left":
-      addNotice('${event.username} left the chat');
+      addNotice(`${event.username} left the chat`);
       setUserList(event.users);
       break;
 
@@ -263,7 +263,7 @@ function createWebSocketConnection(onEvent) {
 
   return {
     join(username) {
-      const thisSocket = new WebSocket('${SERVER_BASE_URL}/${encodeURIComponent(username)}');
+      const thisSocket = new WebSocket(`${SERVER_BASE_URL}/${encodeURIComponent(username)}`);
       socket = thisSocket;
 
       thisSocket.addEventListener("message", (event) => {
