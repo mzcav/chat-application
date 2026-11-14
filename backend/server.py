@@ -155,7 +155,11 @@ class NotificationHandler:
     # so a separate update_user_list() method is unnecessary.
 
     # CHANGED: Sends a JSON event so the frontend can identify it
-    async def send_error(self, ws: WebSocket, error: Exception):
+    async def send_error(
+            self,
+            ws: WebSocket,
+            error: InvalidUsernameException | UnavailableUserException | InvalidMessageException
+        ):
         await self.connection_manager.send_to(
             ws,
             {"type": "error", "code": error.code}
