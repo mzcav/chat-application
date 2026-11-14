@@ -1,6 +1,8 @@
 #Please feel free to edit or let me know of any changes/fixes I should make!
 
 import re
+import time
+from collections import deque
 from typing import Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -22,6 +24,7 @@ async def websocket_endpoint(ws: WebSocket, user: str):
                 msg = await ws.receive_text()
                 try:
                     message_processor.msg_valid(msg)
+                    message_processor.rate_check(ws)
                 except InvalidMessageException as e:
                     await notification_handler.send_error(ws, e)
                     continue
@@ -36,6 +39,7 @@ async def websocket_endpoint(ws: WebSocket, user: str):
             pass
         finally:
             await connection_manager.disconnect(ws)
+            message_processor.clear_rate(ws)
 
 #Used for usernames under minimum length or over maximum length. See UserRegistry Class.
 class InvalidUsernameException(Exception):
@@ -196,10 +200,14 @@ user_registry = UserRegistry(connection_manager)
 class MessageProcessor:
 
     MAX_MESSAGE_LENGTH = 500
+    # Maximum number of messages allowed within the rate-limiting window.
+    MAX_MESSAGES_PER_WINDOW = 5
+    RATE_WINDOW_SECONDS = 5
     # CHANGED: Removed MIN_MESSAGE_LENGTH as empty messages are checked separately.
 
     def __init__(self, connection_manager: ConnectionManager):
         self.connection_manager = connection_manager
+        self.message_timestamps: dict[WebSocket, deque[float]] = {}
 
     def msg_valid(self, msg: str) -> bool:
         if msg.strip() == "":
@@ -207,4 +215,17 @@ class MessageProcessor:
         if len(msg) > self.MAX_MESSAGE_LENGTH:
             raise InvalidMessageException("message_too_long")
         return True
+
+    def rate_check(self, ws: WebSocket) -> bool:
+        now = time.monotonic()
+        timestamps = self.message_timestamps.setdefault(ws, deque())
+        while timestamps and now - timestamps[0] > self.RATE_WINDOW_SECONDS:
+            timestamps.popleft()
+        if len(timestamps) > self.MAX_MESSAGES_PER_WINDOW:
+            raise InvalidMessageException("message_rate_limited")
+        timestamps.append(now)
+        return True
+
+    def clear_rate(self, ws: WebSocket) -> None:
+        self.message_timestamps.pop(ws, None)
 message_processor = MessageProcessor(connection_manager)
