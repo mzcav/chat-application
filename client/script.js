@@ -256,3 +256,47 @@ leaveButton.addEventListener("click", () => {
 
 usernameInput.addEventListener("input", () => clearError(usernameError, usernameInput));
 messageInput.addEventListener("input", () => clearError(messageError, messageInput));
+
+// SDD 3.1.1 Client Connection
+function createWebSocketConnection(onEvent) {
+  let socket = null;
+
+  return {
+    join(username) {
+      const thisSocket = new WebSocket('${SERVER_BASE_URL}/${encodeURIComponent(username)}');
+      socket = thisSocket;
+
+      thisSocket.addEventListener("message", (event) => {
+        let data;
+        try {
+          data = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+        onEvent(data);
+      });
+
+      thisSocket.addEventListener("close", () => {
+        if (socket === thisSocket) {
+          socket = null;
+          onEvent({ type: "connection_lost" });
+        }
+      });
+    },
+
+    sendMessage(text) {
+      if (socket && socket.readyState === WebSocket.OPEN) socket.send(text);
+    },
+
+    leave() {
+      const thisSocket = socket;
+      socket = null;
+      if (thisSocket) thisSocket.close();
+    },
+  };
+}
+
+const connection = createWebSocketConnection(handleServerEvent);
+
+showView("join");
+usernameInput.focus();
