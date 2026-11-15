@@ -145,6 +145,7 @@ function resetChatView() {
   userCountEl.textContent = "0";
   messageInput.value = "";
   clearError(messageError, messageInput);
+  setPickerOpen(false);
 }
 
 function returnToJoinScreen(bannerText) {
@@ -250,6 +251,7 @@ messageForm.addEventListener("submit", (event) => {
 
   connection.sendMessage(text);
   messageInput.value = "";
+  setPickerOpen(false);
   messageInput.focus();
 });
 
@@ -261,6 +263,55 @@ leaveButton.addEventListener("click", () => {
 
 usernameInput.addEventListener("input", () => clearError(usernameError, usernameInput));
 messageInput.addEventListener("input", () => clearError(messageError, messageInput));
+
+// Emoji picker next to the send button
+const emojiButton = document.getElementById("emoji-button");
+const emojiPicker = document.getElementById("emoji-picker");
+
+const EMOJIS = [
+  "😀", "😂", "🤣", "😊", "😍", "😎",
+  "🤔", "😅", "😭", "😡", "😴", "🙄",
+  "👍", "👎", "👏", "🙏", "👋", "🤝",
+  "🔥", "💯", "🎉", "❤️", "👀", "✅",
+];
+
+function setPickerOpen(open) {
+  emojiPicker.hidden = !open;
+  emojiButton.setAttribute("aria-expanded", open);
+}
+
+function insertEmoji(emoji) {
+  const start = messageInput.selectionStart ?? messageInput.value.length;
+  const end = messageInput.selectionEnd ?? messageInput.value.length;
+  messageInput.value = messageInput.value.slice(0, start) + emoji + messageInput.value.slice(end);
+  const cursor = start + emoji.length;
+  messageInput.focus();
+  messageInput.setSelectionRange(cursor, cursor);
+  clearError(messageError, messageInput);
+}
+
+for (const emoji of EMOJIS) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = emoji;
+  button.addEventListener("click", () => insertEmoji(emoji));
+  emojiPicker.appendChild(button);
+}
+
+emojiButton.addEventListener("click", () => setPickerOpen(emojiPicker.hidden));
+
+document.addEventListener("click", (event) => {
+  if (!emojiPicker.hidden && !emojiPicker.contains(event.target) && !emojiButton.contains(event.target)) {
+    setPickerOpen(false);
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !emojiPicker.hidden) {
+    setPickerOpen(false);
+    emojiButton.focus();
+  }
+});
 
 // SDD 3.1.1 Client Connection
 function createWebSocketConnection(onEvent) {

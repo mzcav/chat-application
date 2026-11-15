@@ -40,9 +40,12 @@
             </div>
 
             <form id="message-form" class="compose" novalidate>
+                <div id="emoji-picker" class="emoji-picker" aria-label="Emojis" hidden></div>
                 <div class="line">
                     <label for="message-input" class="visually-hidden">Message</label>
                     <input id="message-input" name="message" type="text" autocomplete="off" placeholder="Type a message">
+                    <button type="button" id="emoji-button" class="btn plain emoji" aria-label="Add emoji"
+                        aria-expanded="false" aria-controls="emoji-picker">😊</button>
                     <button type="submit" class="btn">Send</button>
                     <button type="button" id="leave-button" class="btn plain">Leave chat</button>
                 </div>
