@@ -303,5 +303,34 @@ function createWebSocketConnection(onEvent) {
 
 const connection = createWebSocketConnection(handleServerEvent);
 
+// Dark mode, saved so it stays the same next time
+const themeToggle = document.getElementById("theme-toggle");
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeToggle.textContent = theme === "dark" ? "☀️ Light mode" : "🌙 Dark mode";
+}
+
+function getStartingTheme() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem("theme");
+  } catch {
+    // storage can be blocked, just use the default
+  }
+  if (saved === "dark" || saved === "light") return saved;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+themeToggle.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try {
+    localStorage.setItem("theme", next);
+  } catch {}
+});
+
+applyTheme(getStartingTheme());
+
 showView("join");
 usernameInput.focus();
