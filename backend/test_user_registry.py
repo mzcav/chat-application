@@ -1,8 +1,7 @@
 import pytest
 #NEED to Install PyTest and FastAPI
-#ServerTest.py is a 1-to-1 copy of server.py, used it mainly for personal convenience
 
-from ServerTest import (
+from server import (
     InvalidUsernameException,
     UnavailableUserException,
     UserRegistry,
