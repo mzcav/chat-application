@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 
 from fastapi.testclient import TestClient
@@ -12,6 +13,7 @@ class TestWebSocket(unittest.TestCase):
         # the server keeps users and rate limits in global objects so reset them between tests
         server.connection_manager.active.clear()
         server.message_processor.message_timestamps.clear()
+        server.connection_manager.lock = asyncio.Lock()
         self.client = TestClient(server.app)
 
     def test_join(self):

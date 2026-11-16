@@ -1,5 +1,6 @@
 #Please feel free to edit or let me know of any changes/fixes I should make!
 
+import asyncio
 import re
 import time
 from collections import deque
@@ -30,7 +31,8 @@ async def websocket_endpoint(ws: WebSocket, user: str):
                     continue
 
                 # CHANGED: Sends a JSON event so the client can identify the username and text separately
-                await connection_manager.broadcast({
+                # CHANGED: goes through broadcast_message so it takes the lock (see ConnectionManager)
+                await connection_manager.broadcast_message({
                     "type": "message",
                     "username": user,
                     "text": msg
@@ -63,30 +65,42 @@ class InvalidMessageException(Exception):
 class ConnectionManager:
 
     #Creates a dict for all active websockets and corresponding usernames
+    # CHANGED: Added a lock so joins, leaves, and messages go out one at a time. Before this, when
+    # people joined at the same time a new user could get someone else's event before their own
+    # "joined" event, and sometimes ended up with a user list that was missing someone.
     def __init__(self):
         self.active: dict[WebSocket, str] = {}
+        self.lock = asyncio.Lock()
 
     #Connects to the websocket. Makes calls to UserRegistry for checks and throws exceptions as necessary. Error
     #messages are processed through the notification-handler before user is disconnected if necessary. If username
     #passes, the websocket and its username is added to active dict, and they are announced.
     # CHANGED: Adding await to send errors as JSON events.
+    # CHANGED: Everything after accept happens while holding the lock, so the new user always
+    # gets "joined" first and nobody else's join/leave/message can sneak in before it.
     async def connect(self, ws: WebSocket, user: str) -> bool:
         await ws.accept()
-        try:
-            user_registry.user_valid(user)
-            user_registry.user_available(user)
-        except (InvalidUsernameException, UnavailableUserException) as e:
-            await notification_handler.send_error(ws, e)
-            await self._close_websocket(ws)
-            return False
-        self.active[ws] = user
-        await notification_handler.announce_join(ws, user)
+        async with self.lock:
+            try:
+                user_registry.user_valid(user)
+                user_registry.user_available(user)
+            except (InvalidUsernameException, UnavailableUserException) as e:
+                await notification_handler.send_error(ws, e)
+                await self._close_websocket(ws)
+                return False
+            self.active[ws] = user
+            await notification_handler.announce_join(ws, user)
         return True
 
     #WebSocket's corresponding username is saved before the entry is popped from dict.
     #The user leaving is announced and the connection is closed.
     # CHANGED: pop(ws, None) returns None instead of raising KeyError.
+    # CHANGED: disconnect takes the lock, _remove is the part that runs once we have it.
     async def disconnect(self, ws: WebSocket):
+        async with self.lock:
+            await self._remove(ws)
+
+    async def _remove(self, ws: WebSocket):
         user = self.active.pop(ws, None)
         if user is None:
             return
@@ -113,8 +127,15 @@ class ConnectionManager:
         except (WebSocketDisconnect, RuntimeError, OSError):
             return False
 
+    # CHANGED: Chat messages use this so they wait their turn behind joins and leaves.
+    async def broadcast_message(self, event: dict):
+        async with self.lock:
+            await self.broadcast(event)
+
     # CHANGED: Sends a JSON event to all active websockets with optional
     # exclusion of one client. Removes connections that don't receive the event.
+    # CHANGED: Only call this while holding the lock (it calls _remove, not disconnect,
+    # because asyncio locks can't be taken twice by the same task).
     async def broadcast(self, event: dict, exclude: Optional[WebSocket] = None):
         disconnected_clients = []
         for ws in list(self.active):
@@ -123,7 +144,7 @@ class ConnectionManager:
             if not await self.send_to(ws, event):
                 disconnected_clients.append(ws)
         for ws in disconnected_clients:
-            await self.disconnect(ws)
+            await self._remove(ws)
 
 connection_manager = ConnectionManager()
 
