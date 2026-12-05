@@ -102,7 +102,6 @@ For a quick check, use `--minutes 1`.
 - No accounts or chat history. A server restart clears everything.
 - Private messaging and file sharing are not supported.
 - Messages are not end-to-end encrypted.
-- Only tested on current Chrome, Firefox, and Safari (desktop and iOS).
 
 ## License
 Distributed under the MIT license. See [LICENSE](LICENSE).
