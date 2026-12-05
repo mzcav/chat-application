@@ -1,12 +1,24 @@
 # Real-Time Chat Application
 A simple web application that allows multiple users to connect and exchange real-time text messages with each other.
 
+## Features
+- Join with a username (3-16 characters: letters, digits, underscores, dashes)
+- Send plain-text messages (up to 500 characters) in real time
+- Switch between light and dark mode
+- Receive join, leave, and error notices
+- View a live list of connected users, updated as people join and leave
+- Rate limit of 5 messages per 5 seconds per user
+- Unexpected disconnections detected and affected users returned to the join screen
+
 ## Getting Started
-The following instructions describe how to run the application in its current development state. The setup process may change as development progresses.
 ### Requirements
 - Python 3.12-3.14
 - Git
 #### 1. Clone the repository
+```
+git clone https://github.com/mzcav/chat-application.git
+cd chat-application
+```
 #### 2. Create and activate a virtual environment
 ##### macOS/Linux
 ```bash
@@ -15,7 +27,7 @@ source .venv/bin/activate
 ```
 ##### Windows
 ```powershell
-python3 -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 #### 3. Install dependencies
@@ -37,6 +49,30 @@ Open the following address in your browser, replacing localhost with the IP addr
 ```
 http://localhost:8080
 ```
+
+## Usage
+1. Open the application in your browser (see Getting Started).
+2. Enter a username and select **Join chat**.
+3. Type a message or select an emoji from the emoji picker and select **Send**.
+4. Select **Leave chat** to disconnect.
+### Desktop
+![Join](docs/screenshots/desktop-join-lightmode.png)
+![Chat](docs/screenshots/desktop-chat-lightmode.png)
+![Chat](docs/screenshots/desktop-chat-darkmode.png)
+### Mobile
+![Chat](docs/screenshots/mobile-chat.GIF)
+
+## Tech Stack
+- Frontend: HTML, CSS, JavaScript
+- Backend: Python, FastAPI
+- Communication: WebSockets
+- Testing: pytest, unittest
+- CI: GitHub Actions
+
+## Compatibility
+- Browsers: Chrome, Firefox, and Safari
+- Operating Systems: macOS, Windows, and Linux (for running the backend)
+- Mobile: iOS Safari
 
 ## Running the Tests
 The tests are in the `backend` folder. They check the username rules, the message rules, the rate limit, and the full join/send/leave flow over a real WebSocket connection.
@@ -60,12 +96,13 @@ Start the backend server first (step 4 above), then in another terminal from the
 ```
 python backend/load_test.py --url ws://localhost:8000 --users 10 --minutes 60
 ```
-To test the deployed server instead, use its address with `wss://`, like `--url wss://your-app.up.railway.app`. For a quick check, use `--minutes 1`.
+For a quick check, use `--minutes 1`.
 
-## Usage
-Will add screenshots, use cases, etc
-
-## Contributing
+## Known Limitations
+- No accounts or chat history. A server restart clears everything.
+- Private messaging and file sharing are not supported.
+- Messages are not end-to-end encrypted.
+- Only tested on current Chrome, Firefox, and Safari (desktop and iOS).
 
 ## License
 Distributed under the MIT license. See [LICENSE](LICENSE).
