@@ -15,6 +15,7 @@ A simple web application that allows multiple users to connect and exchange real
 - Python 3.12-3.14
 - Git
 #### 1. Clone the repository
+In a terminal, enter:
 ```
 git clone https://github.com/mzcav/chat-application.git
 cd chat-application
@@ -35,17 +36,17 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 ```
 #### 4. Start the backend server
-From the project root directory:
+Navigate to the project root directory, and run:
 ```
 python -m uvicorn backend.server:app --reload --host 0.0.0.0 --ws-ping-interval 5 --ws-ping-timeout 5
 ```
 #### 5. Start the frontend server
-Open a second terminal, navigate to the project root, and enter:
+Open a second terminal, navigate to the project root, and run:
 ```
 python -m http.server 8080 --directory client --bind 0.0.0.0
 ```
 #### 6. Open the application
-Open the following address in your browser, replacing localhost with the IP address of the computer running the frontend server:
+Open the following address in your (Chrome, Firefox, or Safari) browser. To open it from another device on the same network, replace localhost with the IP address of the computer running the servers:
 ```
 http://localhost:8080
 ```
@@ -53,14 +54,14 @@ http://localhost:8080
 ## Usage
 1. Open the application in your browser (see Getting Started).
 2. Enter a username and select **Join chat**.
-3. Type a message or select an emoji from the emoji picker and select **Send**.
+3. Type a message, optionally using the emoji picker, and select **Send**.
 4. Select **Leave chat** to disconnect.
 ### Desktop
 ![Join](docs/screenshots/desktop-join-lightmode.png)
 ![Chat](docs/screenshots/desktop-chat-lightmode.png)
 ![Chat](docs/screenshots/desktop-chat-darkmode.png)
 ### Mobile
-![Chat](docs/screenshots/mobile-chat.GIF)
+![Chat](docs/screenshots/mobile-chat-darkmode.GIF)
 
 ## Tech Stack
 - Frontend: HTML, CSS, JavaScript
