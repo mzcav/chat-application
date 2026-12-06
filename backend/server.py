@@ -1,5 +1,3 @@
-#Please feel free to edit or let me know of any changes/fixes I should make!
-
 import asyncio
 import re
 import time
@@ -7,7 +5,6 @@ from collections import deque
 from typing import Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-# CHANGED: removing HTMLResponse import because it was unused
 
 app = FastAPI()
 
