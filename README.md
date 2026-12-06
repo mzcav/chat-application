@@ -46,7 +46,7 @@ Open a second terminal, navigate to the project root, and run:
 python -m http.server 8080 --directory client --bind 0.0.0.0
 ```
 #### 6. Open the application
-Open the following address in your (Chrome, Firefox, or Safari) browser. To open it from another device on the same network, replace localhost with the IP address of the computer running the servers:
+Open the following address in your (Chrome, Firefox, or Safari) browser. To open it from another device on the same network, replace `localhost` with the IP address of the computer running the servers:
 ```
 http://localhost:8080
 ```
